@@ -29,6 +29,7 @@ export function connectVideo(session: SessionStore, source: string, target: stri
 }
 
 export function updateVideoNode(session: SessionStore, nodeId: string, data: VideoData, field?: string) {
+  if (videoData(session.getState(), nodeId) === data) return;
   try {
     session.getState().edit([{ type: 'attachment.put', attachment: videoAttachment(nodeId, data) }], field ? `ai-video:${nodeId}:${field}` : undefined);
   } catch (error) {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 
-type ImageReference = { projectId: string; projectName: string; nodeId: string };
+type ImageReference = { projectId: string; projectName: string; nodeId: string; usage: 'current' | 'history' };
 type DirectoryListing = { directory: string; files: string[] };
 const libraryUrl = '/api/ext/ai-video/library';
 
@@ -19,9 +19,9 @@ function FileReferences({ filename }: { filename: string }) {
   if (failed) return <p role="alert">无法读取节点引用</p>;
   if (!references) return <p role="status">正在查询引用…</p>;
   if (!references.length) return <p>当前没有节点使用</p>;
-  return <ul aria-label="引用此文件的节点">{references.map(({ projectId, projectName, nodeId }) =>
+  return <ul aria-label="引用此文件的节点">{references.map(({ projectId, projectName, nodeId, usage }) =>
     <li key={nodeId}><a href={'/?' + new URLSearchParams({ project: projectId, node: nodeId })}>
-      {projectName} · <code>{nodeId}</code>
+      {projectName} · <code>{nodeId}</code> · {usage === 'current' ? '当前使用' : '历史使用'}
     </a></li>)}</ul>;
 }
 

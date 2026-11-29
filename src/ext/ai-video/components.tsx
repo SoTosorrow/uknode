@@ -80,7 +80,7 @@ function OutputDetails({ session, nodeId, data }: Props & { data: OutputData }) 
       : <textarea aria-label="JSON 预览" readOnly value={json} spellCheck={false} />}
     <div className="video-export-actions"><button disabled={disabled} onClick={download}>下载 JSON</button>
       <button disabled={disabled} onClick={() => { void navigator.clipboard.writeText(json).then(() => setMessage('已复制'), () => setMessage('复制失败，请从预览框手动复制')); }}>复制 JSON</button></div>
-    <p className="video-muted">图片路径相对于 data/ext/ai-video。等待保存完成后可导出。</p>
+    <p className="video-muted">图片路径相对于 data/ai-canvas。等待保存完成后可导出。</p>
     <output aria-live="polite">{message}</output>
   </section>;
 }

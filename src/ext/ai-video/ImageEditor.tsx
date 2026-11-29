@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import type { SessionStore } from '../../runtime/client/session.js';
 import { defaultImageModel, imageSizeError, imageModels, imageQualities, imageSizes, type ImageOptions } from '../../integrations/openai/image-options.js';
 import { updateVideoNode } from './actions.js';
 import { useVideoImages } from './images.js';
-import { videoData, type ImageData } from './model.js';
+import { chooseImage, videoData, type ImageData } from './model.js';
 
 const api = '/api/ext/ai-video';
 type Asset = { path: string; name: string };
@@ -34,6 +34,9 @@ export function ImageEditor({ nodeId, session, data }: { nodeId: string; session
   const dialog = useRef<HTMLDialogElement>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const historyId = useId();
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const history = data.history ?? [];
   const path = data.path;
   const status = imageStatus(nodeId, path);
   const busy = status === 'uploading' || status === 'generating';
@@ -65,7 +68,9 @@ export function ImageEditor({ nodeId, session, data }: { nodeId: string; session
       }
       if (controller.signal.aborted) return;
       const current = videoData(session.getState(), nodeId);
-      if (current?.kind === 'image' && current.path === path) updateVideoNode(session, nodeId, { ...current, ...asset });
+      if (current?.kind === 'image' && current.path === path) {
+        updateVideoNode(session, nodeId, chooseImage(current, { ...asset, source: file ? 'upload' : 'generated' }));
+      }
       else setError('当前图片已更换，本次结果未应用');
     } catch (cause) {
       if (controller.signal.aborted) return;
@@ -99,9 +104,21 @@ export function ImageEditor({ nodeId, session, data }: { nodeId: string; session
           {path && <button disabled={status !== 'ready'} onClick={() => { setPreviewOpen(true); dialog.current?.showModal(); }}>预览</button>}
           <button onClick={() => fileInput.current?.click()}>上传图片</button>
         </div>}
+      {history.length > 0 && <button className="video-history-toggle" popoverTarget={historyId} aria-expanded={historyOpen}>
+        历史（{history.length}）
+      </button>}
       <input hidden ref={fileInput} aria-label="选择图片文件" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy}
         onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void replaceImage(file); }} />
     </div>
+    <aside id={historyId} popover="auto" className="video-image-history" aria-label="图片历史"
+      onToggle={event => setHistoryOpen(event.newState === 'open')}>
+      {historyOpen && history.map(version => <button key={version.path} aria-pressed={version.path === path} disabled={busy}
+        onClick={() => updateVideoNode(session, nodeId, chooseImage(data, version))}>
+        <img loading="lazy" draggable={false} src={`${api}/${version.path}?thumbnail=1`} alt="" />
+        <span><strong>{{ upload: '上传', generated: '生成', existing: '已有图片' }[version.source]}</strong>
+          <small title={version.name}>{version.name}</small></span>
+      </button>)}
+    </aside>
     {data.name && <p className="video-file-name" title={data.name}>{data.name}</p>}
     <textarea className="video-image-prompt" aria-label="生图提示词" placeholder="描述要生成的图片…" maxLength={20000} value={data.prompt}
       onChange={event => updateVideoNode(session, nodeId, { ...data, prompt: event.target.value }, 'image-prompt')} />

@@ -14,7 +14,7 @@ import { createSessionStore } from '../src/runtime/client/session.js';
 import { createApp } from '../src/app/backend/routes.js';
 import { videoStorage } from '../src/ext/ai-video/storage.js';
 import { registerVideoRoutes, maxImageBytes } from '../src/ext/ai-video/routes.js';
-import { videoAttachment, videoData } from '../src/ext/ai-video/model.js';
+import { chooseImage, videoAttachment, videoData } from '../src/ext/ai-video/model.js';
 import { buildConfig } from '../src/ext/ai-video/config.js';
 import { resolveVideoInputs, type ReadImageStatus } from '../src/ext/ai-video/inputs.js';
 import type { DocumentObjects } from '../src/runtime/document.js';
@@ -31,7 +31,7 @@ function setup(t: TestContext) {
   const save = () => session.getState().acknowledge(service.applyBatch(session.getState().beginBatch()!));
   const image = (name: string) => {
     const path = `assets/${nanoid(12)}.png`; mkdirSync(join(dir, 'assets'), { recursive: true }); writeFileSync(join(dir, path), png);
-    return { kind: 'image' as const, path, name, prompt: '' };
+    return { kind: 'image' as const, path, name, prompt: '', history: [{ path, name, source: 'upload' as const }] };
   };
   return { dir, filename, service, session, create, save, image };
 }
@@ -84,6 +84,25 @@ for (const phase of ['unsent', 'in-flight', 'saved'] as const) test(`video node 
   session.getState().undo(); save();
   assert.deepEqual(service.readGraph().attachments, [videoAttachment(id, data)]);
   session.getState().redo(); save(); assert.deepEqual(service.readGraph().attachments, []);
+});
+
+test('image selection persists newest-first history and exports only the selected version', t => {
+  const { create, service, session, save, image } = setup(t);
+  const id = create('image'), prompt = create('prompt'), output = create('output');
+  updateVideoNode(session, prompt, { kind: 'prompt', text: 'run' });
+  connectVideo(session, id, output); connectVideo(session, prompt, output);
+  const original = image('reference.png'), generated = image('result.png');
+  const first = original.history[0], second = { ...generated.history[0], source: 'generated' as const };
+  const data = chooseImage({ ...original, prompt: 'a lake', options: { size: '1344x896' } }, second);
+  updateVideoNode(session, id, data);
+  const selected = chooseImage(data, { ...first, name: 'renamed.png' });
+  updateVideoNode(session, id, selected);
+  save(); session.getState().hydrate(service.readGraph());
+  assert.deepEqual(videoData(session.getState(), id), { ...data, path: first.path, name: first.name, history: [second, first] });
+  assert.deepEqual(readOutput(session.getState(), output).config?.references, [{ type: 'image', path: first.path }]);
+  session.getState().edit([{ type: 'node.delete', id }]); save();
+  session.getState().undo(); save();
+  assert.deepEqual(service.readGraph().attachments.find(a => a.nodeId === id)?.data, selected);
 });
 
 test('business validation and missing references roll back the entire graph transaction', t => {
@@ -206,7 +225,7 @@ test('binary image upload persists, serves safe previews, rejects invalid files 
   const changes = await app.inject({ method: 'POST', url: `/api/projects/${service.project.id}/changes`, headers: { ...headers, 'content-type': 'application/json' }, payload: {
     batchId: nanoid(12), expectedRevision: 0, changes: [{ type: 'node.put', node: { id } }, { type: 'attachment.put', attachment: videoAttachment(id, { kind: 'image', prompt: '', ...image }) }],
   } });
-  assert.equal(changes.statusCode, 200); assert.deepEqual(service.readGraph().attachments[0].data, { kind: 'image', prompt: '', ...image });
+  assert.equal(changes.statusCode, 200); assert.deepEqual(service.readGraph().attachments[0].data, { kind: 'image', prompt: '', ...image, history: [{ ...image, source: 'existing' }] });
 });
 
 test('shared asset library lists disk files and locates current image references across projects', async t => {
@@ -245,14 +264,15 @@ test('shared asset library lists disk files and locates current image references
   const listing = { directory, files: [filename, other, manual].sort() };
   assert.deepEqual(await get(listUrl), listing);
   assert.deepEqual(await refs(manual), []);
-  const secondRef = { projectId: second.id, projectName: second.name, nodeId: secondId };
+  const secondRef = { projectId: second.id, projectName: second.name, nodeId: secondId, usage: 'current' };
+  const firstRef = { projectId: graph.project.id, projectName: graph.project.name, nodeId: firstId, usage: 'current' };
   assert.deepEqual(await refs(filename), [
-    { projectId: graph.project.id, projectName: graph.project.name, nodeId: firstId }, secondRef,
+    firstRef, secondRef,
   ]);
   graph.applyBatch({ batchId: nanoid(12), expectedRevision: 1, changes: [imageChange(firstId, other)] });
-  assert.deepEqual(await refs(filename), [secondRef]);
+  assert.deepEqual(await refs(filename), [{ ...firstRef, usage: 'history' }, secondRef]);
   graph.service.applyBatch(second.id, { batchId: nanoid(12), expectedRevision: 1, changes: [{ type: 'node.delete', id: secondId }] });
-  assert.deepEqual(await refs(filename), []);
+  assert.deepEqual(await refs(filename), [{ ...firstRef, usage: 'history' }]);
   assert.deepEqual(await get(listUrl), listing);
 });
 
@@ -319,7 +339,7 @@ test('image generation and edits share the server client and return normal video
   const file = form.get('image') as File;
   assert.equal(file.type, 'image/png');
   assert.deepEqual(Buffer.from(await file.arrayBuffer()), png);
-  assert.notEqual(asset.path, edit.json().path);
+  assert.equal(asset.path, edit.json().path);
   for (const path of [asset.path, edit.json().path]) {
     const image = await app.inject({ url: '/api/ext/ai-video/' + path, headers });
     assert.deepEqual(image.rawPayload, png);
