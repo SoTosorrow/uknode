@@ -40,6 +40,7 @@ npm start
 | `viewGroupNodes` | `view_group_nodes` | 节点 ID 主键关联所属组，未分组节点没有成员记录 |
 | `baseBatchReceipts` | `base_batch_receipts` | 各项目最近 1,000 个批次的幂等回执；没有操作内容 |
 | `videoNodes` | `ext_ai_video_nodes` | 视频业务节点类型、图片、提示词、输出参数与输入顺序；定义在 `src/ext/ai-video/schema.ts` |
+| `imageFiles` | `ext_ai_video_image_files` | 素材相对路径、内容摘要与索引时的修改时间，用于复用相同文件 |
 
 `base_schema_migrations` 由 Drizzle 管理，用于记录已执行的迁移；名称在 `drizzle.config.ts` 和服务启动配置中一致指定。
 
@@ -51,7 +52,7 @@ npm start
 4. 运行 `npm run db:migrate`，将迁移应用到 SQLite；启动服务也会应用尚未执行的迁移。
 5. 将表定义和迁移文件一起提交。不要只改数据库而遗漏代码定义。
 
-升级到项目版时，Drizzle 执行一次 `0005_project_graph.sql`，清空旧图、坐标和业务记录。之后启动会读取已保存的项目。SQLite 迁移只处理数据库，图片文件位于数据目录的 `ext/ai-video/assets/`。
+升级到项目版时，Drizzle 执行一次 `0005_project_graph.sql`，清空旧图、坐标和业务记录。之后启动会读取已保存的项目。服务启动时会将旧 `ext/ai-video/assets/` 下的素材移到数据目录的 `ai-canvas/assets/`，保留文件名。
 
 ## 操作与保存
 
@@ -98,7 +99,9 @@ npm run build
 
 在“视频流程”画布的右键菜单可新增图片、提示词和配置节点。图片节点的预览区悬停或聚焦后，上方可预览原图，下方可上传 PNG/JPEG/WebP（最大 20 MB）。服务端用 sharp 按需生成内存缩略图，点「预览」时读取原图。节点下方输入生图提示词并点「生成」即可文生图，开启「参考当前图片」可用现图进行编辑。图片节点的生图提示词单独保存，视频提示词由提示词节点提供。
 
-首页视频项目列表旁的「素材库」列出共享目录及其中的文件名。点击文件名可查看哪些项目的图片节点使用它，再点节点链接即可在画布中定位。
+图片预览右上角的「历史」可切换曾上传或生成的图片。选中的版本同时用于参考图编辑和 JSON 导出。重复上传相同内容会复用同一个文件。选区中有一个图片节点时，按 Ctrl+V 或 ⌘V 可把剪贴板图片加入该节点的历史。在原图预览中可复制图像、下载原文件或打开本机素材目录。
+
+首页视频项目列表旁的「素材库」列出共享目录及其中的文件名。点击文件名可查看哪些节点当前或曾经使用它，点击节点链接可定位到画布。
 
 启动服务前设置环境变量 `OPENAI_API_KEY`。默认图片模型为 `gpt-image-2.5-flare`。图片节点的「更多选项」默认收起，可指定画幅、质量和模型。「自定义尺寸」直接填写像素宽高，例如 1344 × 896；尺寸随请求发送到模型。节点指定值优先，文生图和参考图编辑共用。Flare 适合日常出图，Sunburst 侧重编辑精度。共用的服务端调用位于 `src/integrations/openai/images.ts`，其他业务可以传入提示词及可选参考文件，取得 PNG 字节。
 
@@ -106,4 +109,4 @@ npm run build
 
 业务定义与实现见 [src/ext/ai-video/README.md](src/ext/ai-video/README.md)。`0003_ai_video.sql` 新增 `ext_ai_video_nodes`，基础表没有业务字段。`runtime/attachments.ts` 提供通用业务数据挂载，复用现有保存与撤销；`storage/extensions.ts` 让业务表参与同一事务。
 
-JSON 的图片路径相对于 `data/ext/ai-video/`；执行你自己的视频函数时，应把输入根目录指向该目录，或将图片和 JSON 一起带走。文件替换和节点删除保留原图片以支持撤销，本轮没有自动清理。视频流程输出 JSON 配置，由你自己的视频函数执行。
+JSON 中的图片路径为 `assets/<文件名>`。执行视频函数时，把输入根目录指向 `data/ai-canvas/`。文件替换和节点删除保留原图片以支持撤销，本轮没有自动清理。视频流程输出 JSON 配置，由你自己的视频函数执行。

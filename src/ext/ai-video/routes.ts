@@ -1,7 +1,9 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { lstatSync } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import sharp from 'sharp';
-import { nanoid } from 'nanoid';
+import { revealImage } from './reveal-image.js';
+import { indexImageFiles, storeImage } from './assets.js';
 import type { FastifyInstance } from 'fastify';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { WriteError } from '../../runtime/errors.js';
@@ -19,16 +21,10 @@ function imageExtension(bytes: Buffer) {
   throw new WriteError('INVALID_IMAGE', '仅支持 PNG、JPEG、WebP 图片');
 }
 
-async function storeImage(directory: string, bytes: Buffer) {
-  const path = `assets/${nanoid(12)}.${imageExtension(bytes)}`;
-  await mkdir(resolve(directory, 'assets'), { recursive: true });
-  await writeFile(resolve(directory, path), bytes, { flag: 'wx' });
-  return path;
-}
-
 export function registerVideoRoutes(app: FastifyInstance, directory: string, db: BetterSQLite3Database) {
   // Raw binary upload uses Axios and Fastify directly; no multipart dependency.
   app.register(async scope => {
+    indexImageFiles(directory, db);
     scope.get('/api/ext/ai-video/library', async () => {
       const assets = resolve(directory, 'assets');
       try {
@@ -48,7 +44,7 @@ export function registerVideoRoutes(app: FastifyInstance, directory: string, db:
       schema: { querystring: { type: 'object', additionalProperties: false, required: ['name'], properties: { name: { type: 'string', minLength: 1, maxLength: 255 } } } },
     }, async (request, reply) => {
       if (!Buffer.isBuffer(request.body)) throw new WriteError('INVALID_IMAGE', '请上传图片文件');
-      const path = await storeImage(directory, request.body);
+      const path = storeImage(directory, db, request.body, imageExtension(request.body));
       return reply.code(201).send({ path, name: request.query.name.split(/[\\/]/).at(-1)! });
     });
     scope.post<{ Body: { prompt: string; reference?: string; options?: ImageOptions } }>('/api/ext/ai-video/images/generate', {
@@ -80,7 +76,7 @@ export function registerVideoRoutes(app: FastifyInstance, directory: string, db:
         }
         const bytes = await generateImage({ prompt: prompt.trim(), reference: file, options, signal: controller.signal });
         controller.signal.throwIfAborted();
-        const path = await storeImage(directory, bytes);
+        const path = storeImage(directory, db, bytes, imageExtension(bytes));
         return reply.code(201).send({ path, name: basename(path) });
       } catch (error) {
         if (error instanceof ImageGenerationError) return reply.code(502).send({ code: 'IMAGE_GENERATION_FAILED', message: error.message });
@@ -88,6 +84,16 @@ export function registerVideoRoutes(app: FastifyInstance, directory: string, db:
       } finally {
         reply.raw.off('close', onClose);
       }
+    });
+    scope.post<{ Params: { filename: string } }>('/api/ext/ai-video/assets/:filename/reveal', async (request, reply) => {
+      const path = 'assets/' + request.params.filename;
+      const filename = resolve(directory, path);
+      if (!assetPattern.test(path) || !lstatSync(filename, { throwIfNoEntry: false })?.isFile()) {
+        return reply.code(404).send({ code: 'IMAGE_NOT_FOUND', message: '图片不存在' });
+      }
+      try { await revealImage(filename); }
+      catch { return reply.code(503).send({ code: 'REVEAL_FAILED', message: '无法在运行服务的电脑上打开文件管理器' }); }
+      return reply.code(204).send();
     });
     scope.get<{ Params: { filename: string }; Querystring: { thumbnail?: string } }>('/api/ext/ai-video/assets/:filename', async (request, reply) => {
       const path = `assets/${request.params.filename}`;
