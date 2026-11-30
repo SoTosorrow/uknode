@@ -64,6 +64,9 @@
 .video-export output { font-size: 11px; color: #6b778b; }
 .video-lightbox { width: min(900px, calc(100vw - 50px)); max-height: calc(100dvh - 50px); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
 .video-lightbox::backdrop { background: #17243b70; }
-.video-lightbox > button { display: block; margin-left: auto; margin-bottom: 12px; padding: 6px 12px; }
+.video-preview-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.video-preview-actions button, .video-preview-actions a { padding: 6px 10px; border: 1px solid var(--border); border-radius: 5px; color: inherit; font: inherit; text-decoration: none; }
+.video-preview-actions button:last-child { margin-left: auto; }
+.video-lightbox output:not(:empty) { display: block; margin-top: 8px; font-size: 12px; color: #58677d; }
 .video-lightbox > img { display: block; max-width: 100%; max-height: calc(100dvh - 150px); object-fit: contain; margin: auto; }
 @media (max-width: 760px) { .interaction-message { top: 155px; left: 16px; } }

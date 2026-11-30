@@ -1,6 +1,8 @@
+import { lstatSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import sharp from 'sharp';
+import { revealImage } from './reveal-image.js';
 import { indexImageFiles, storeImage } from './assets.js';
 import type { FastifyInstance } from 'fastify';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
@@ -82,6 +84,16 @@ export function registerVideoRoutes(app: FastifyInstance, directory: string, db:
       } finally {
         reply.raw.off('close', onClose);
       }
+    });
+    scope.post<{ Params: { filename: string } }>('/api/ext/ai-video/assets/:filename/reveal', async (request, reply) => {
+      const path = 'assets/' + request.params.filename;
+      const filename = resolve(directory, path);
+      if (!assetPattern.test(path) || !lstatSync(filename, { throwIfNoEntry: false })?.isFile()) {
+        return reply.code(404).send({ code: 'IMAGE_NOT_FOUND', message: '图片不存在' });
+      }
+      try { await revealImage(filename); }
+      catch { return reply.code(503).send({ code: 'REVEAL_FAILED', message: '无法在运行服务的电脑上打开文件管理器' }); }
+      return reply.code(204).send();
     });
     scope.get<{ Params: { filename: string }; Querystring: { thumbnail?: string } }>('/api/ext/ai-video/assets/:filename', async (request, reply) => {
       const path = `assets/${request.params.filename}`;

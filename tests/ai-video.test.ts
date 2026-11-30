@@ -221,6 +221,10 @@ test('binary image upload persists, serves safe previews, rejects invalid files 
   assert.equal((await app.inject({ method: 'POST', url: '/api/ext/ai-video/images?name=bad.png', headers, payload: '<script>bad</script>' })).statusCode, 400);
   assert.equal((await app.inject({ method: 'POST', url: '/api/ext/ai-video/images?name=large.png', headers, payload: Buffer.alloc(maxImageBytes + 1) })).statusCode, 413);
   assert.equal((await app.inject({ url: '/api/ext/ai-video/assets/other-file.txt', headers: { host: headers.host } })).statusCode, 404);
+  const reveal = (path: string, origin = headers.origin) => app.inject({ method: 'POST', url: `/api/ext/ai-video/${path}/reveal`, headers: { host: headers.host, origin } });
+  assert.equal((await reveal(image.path, 'https://other.example')).statusCode, 403);
+  assert.equal((await reveal('assets/missing00000.png')).statusCode, 404);
+  assert.equal((await reveal('assets/other-file.txt')).statusCode, 404);
   const id = nanoid(12);
   const changes = await app.inject({ method: 'POST', url: `/api/projects/${service.project.id}/changes`, headers: { ...headers, 'content-type': 'application/json' }, payload: {
     batchId: nanoid(12), expectedRevision: 0, changes: [{ type: 'node.put', node: { id } }, { type: 'attachment.put', attachment: videoAttachment(id, { kind: 'image', prompt: '', ...image }) }],
