@@ -57,10 +57,10 @@ function Overview({ project }: { project: Project }) {
 
 const query = new URLSearchParams(location.search);
 export function Home() {
-  const [business, setBusiness] = useState('basic');
+  const [business, setBusiness] = useState(query.get('business') === 'basic' ? 'basic' : namespace);
   const [projects, setProjects] = useState<Project[]>();
   const [selectedId, select] = useState(query.get('selected'));
-  const [showLibrary, setShowLibrary] = useState(false);
+  const [showLibrary, setShowLibrary] = useState(business === namespace && query.has('asset'));
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
@@ -90,7 +90,7 @@ export function Home() {
   return <main className="home">
     <header className="home-heading"><strong>uknode</strong><h1>业务选择</h1></header>
     <div className="business-options" role="group" aria-label="选择业务">
-      <button aria-pressed={business === namespace} disabled title="AI 画布迁移中">视频流程</button>
+      <button aria-pressed={business === namespace} disabled={creating} onClick={() => setBusiness(namespace)}>视频流程</button>
       <button aria-pressed={business === 'basic'} disabled={creating} onClick={() => { setBusiness('basic'); setShowLibrary(false); }}>普通画布</button>
     </div>
     {error && <p role="alert">{error}</p>}
@@ -105,7 +105,7 @@ export function Home() {
         {items?.map(project => <button className="project-option" key={project.id} aria-pressed={!showLibrary && selected?.id === project.id}
           onClick={() => selectProject(project.id)} onDoubleClick={() => location.assign('/?project=' + project.id)}>{project.name}</button>)}
       </section>
-      {showLibrary ? <Suspense fallback={<p role="status">读取中…</p>}><AssetLibrary /></Suspense>
+      {showLibrary ? <Suspense fallback={<p role="status">读取中…</p>}><AssetLibrary initialFile={query.get('asset')} /></Suspense>
         : selected ? <Overview key={selected.id} project={selected} /> : projects && <p>创建项目后可查看节点和连线。</p>}
     </div>
   </main>;

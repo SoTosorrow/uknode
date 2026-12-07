@@ -70,3 +70,6 @@
 .video-lightbox output:not(:empty) { display: block; margin-top: 8px; font-size: 12px; color: #58677d; }
 .video-lightbox > img { display: block; max-width: 100%; max-height: calc(100dvh - 150px); object-fit: contain; margin: auto; }
 @media (max-width: 760px) { .interaction-message { top: 155px; left: 16px; } }
+
+.video-export-assets { margin-top: 8px; font-size: 12px; }
+.video-export-assets a { display: block; }

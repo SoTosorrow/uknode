@@ -4,7 +4,7 @@ import type { Change, ChangeBatch } from '../runtime/protocol.js';
 import { changeKey } from '../runtime/protocol.js';
 import { WriteError } from '../runtime/errors.js';
 
-type Value = string | number;
+type Value = string | number | null;
 export type Statement = { sql: string; params: Value[] };
 const statement = (sql: string, ...params: Value[]): Statement => ({ sql, params });
 
@@ -98,7 +98,7 @@ export const graphReads = [
 export function graphWriteError(error: unknown) {
   const messages = [String(error), error instanceof Error ? String(error.cause) : ''].join(' ');
   if (messages.includes('REVISION_CONFLICT')) return new WriteError('REVISION_CONFLICT', '数据库已被其他页面修改，当前修改仍保留在本页');
-  if (messages.includes('UNKNOWN_EXTENSION')) return new WriteError('UNKNOWN_EXTENSION', '此版本仅开放普通画布');
+  if (messages.includes('UNKNOWN_EXTENSION')) return new WriteError('UNKNOWN_EXTENSION', '项目业务类型不匹配');
   if (messages.includes('PROJECT_BOUNDARY')) return new WriteError('PROJECT_BOUNDARY', '只能修改本项目的节点、连线和节点组');
   if (messages.includes('PROJECT_NOT_FOUND')) return new WriteError('PROJECT_NOT_FOUND', '项目不存在');
   if (messages.includes('FOREIGN KEY constraint failed')) return new WriteError('MISSING_NODE', '关联的节点不存在或目标节点组不存在');

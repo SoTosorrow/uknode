@@ -1,22 +1,53 @@
-# uknode 迁移 Cloudflare 改造清单
+# Cloudflare 部署与 v0.11 数据迁移
 
-基线为 `v0.11.0`。建议先用普通画布的测试项目跑通云端自动保存，再迁 AI 画布和真实数据。以下各项可分别确认为一轮开发范围。[版本代码](https://github.com/SoTosorrow/uknode/tree/v0.11.0)
+应用使用一个 Worker。静态前端绑定为 `ASSETS`，D1 图库为 `DB`，私有 R2 素材桶为 `MEDIA`，缩略图转换为 `IMAGES`。Wrangler 本地运行也使用这四项绑定。v0.11 的 SQLite 文件只用于导入或恢复旧版。[Worker 静态资源](https://developers.cloudflare.com/workers/static-assets/) · [D1](https://developers.cloudflare.com/d1/) · [Images binding](https://developers.cloudflare.com/images/transform-images/bindings/)
 
-| 顺序 | 改造项 | 具体工作 |
-| --- | --- | --- |
-| 1 | Worker 入口与个人访问 | 在云端用一个 Worker 托管 Vite 产物 `dist/frontend/` 和同源 `/api`。本地开发也使用 Wrangler 的 Worker 和 D1 模拟环境。先接普通项目的创建、读取和增量保存，沿用现有响应及错误格式。用 Cloudflare Access 限定本人邮箱，并覆盖编辑页面、API 和可访问的预览域名。 [静态资源](https://developers.cloudflare.com/workers/static-assets/) · [Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) |
-| 2 | D1 与图数据事务 | 复用 Drizzle 表定义，改造 `src/storage/sqlite.ts` 和 `src/runtime/server/batches.ts` 中依赖同步事务回调的部分。云端将项目归属检查、修订号条件、节点与连线变更、批次回执放在同一原子批次内。整图读取也要让数据对应同一个修订号。 [D1 批次](https://developers.cloudflare.com/d1/worker-api/d1-database/) |
-| 3 | 业务表接入 D1 | `src/storage/extensions.ts` 的业务接口直接接收 `BetterSQLite3Database`。让 AI 画布业务提供同一批次可执行的语句，节点与业务字段一起提交。保留图片历史、输入排序和按项目查询引用的现有语义。 |
-| 4 | 原图与缩略图 | 将 `src/ext/ai-video/assets.ts` 的文件读写和目录枚举接到私有 R2，建议使用 `ai-canvas/assets/` 前缀。节点和导出 JSON 继续存 `assets/<短文件名>`。保留 SHA-256 去重，处理两次同时上传相同内容以及 R2 成功、D1 登记失败后的重试。缩略图按需交给 Images binding，保留原图下载。 [R2 对象接口](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/) · [Images binding](https://developers.cloudflare.com/images/transform-images/bindings/) |
-| 5 | 生图与画布交互 | Worker 从 Secret 读取 `OPENAI_API_KEY`，参考图从 R2 取，结果写回同一素材流程。用接近现有 20 MB 上限的参考图核对内存占用、等待和取消。云端预览中的「打开所在目录」改为「在素材库中定位」。本地脚本消费 JSON 时，提供按短文件名取回所引用原图的方式。 [Worker Secrets](https://developers.cloudflare.com/workers/configuration/secrets/) · [运行限制](https://developers.cloudflare.com/workers/platform/limits/) |
-| 6 | 真实数据迁入与切换 | 从 v0.11.0 的一致性 SQLite 备份导出数据。在空 D1 建立当前表结构并登记迁移基线，再导入数据，以免重放会清空旧图的 `0005_project_graph.sql`。把当前素材目录的文件连同历史图片按原名复制到 R2。先用副本核对项目数量、节点与连线、图片历史和导出路径，再短暂停写并切换正式入口。保留切换时的本地备份；若云端已有新编辑，回切前先导出新增数据和素材。 [D1 数据导入](https://developers.cloudflare.com/d1/best-practices/import-export-data/) |
+## 准备账户
 
-## 普通画布迁移进度
+1. 在目标账户启用 Workers、D1、R2 和 Images transformations，确认账户的转换额度。使用 `npx wrangler login`，或在执行机器的环境中配置有相应权限的 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`。用 `npx wrangler whoami` 确认目标账户。
+2. 为正式域名创建 Cloudflare Access 的 Self-hosted 应用。覆盖整个主机，包括 `/api/*` 和静态文件，只允许本人邮箱登录。配置保留 `workers_dev: false` 和 `preview_urls: false`，R2 保持私有。[Access 应用](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/)
+3. 创建 D1 和 R2。如果已有专用资源，核对资源名称并使用现有绑定。
 
-`migration/cloudflare` 的普通画布已接入单一 Worker 和 D1。Wrangler 本地验证覆盖并发保存、回执重放、事务回滚、项目隔离和 600 个节点的一次移动；浏览器验证覆盖首页创建项目、自动保存及服务重启后读回。下一阶段待确认的是 AI 业务表和素材存储。正式 D1、Access、Worker Secret 和真实数据切换需要目标 Cloudflare 账户。
+```sh
+npx wrangler d1 create uknode
+npx wrangler r2 bucket create uknode-media
+```
 
-## 第一轮开发范围
+在 `wrangler.jsonc` 的 `DB` 绑定中填写创建结果的 `database_id`，核对 `MEDIA.bucket_name`。使用实际的域名添加 `routes`，每项形如 `{ "pattern": "canvas.example.com", "custom_domain": true }`。仓库不预设域名或账户 ID。
 
-第一轮做第 1、2 项中的普通画布读写。用同一个测试项目打开两个标签页，验证相同修订号的两批修改只有一批成功、成功响应丢失后重试返回原回执、非法连线使整批回滚。D1 的条件更新命中零行时仍可能执行成功，修订号冲突必须使整批变更失效。用一次较大的组拖动核对查询参数限制和保存延迟。[D1 批量写入与回滚](https://developers.cloudflare.com/d1/observability/find-expensive-queries/) · [D1 限制](https://developers.cloudflare.com/d1/platform/limits/)
+## 演练和导入
 
-迁移目标是单一 Worker 入口和 D1 写入实现。原 SQLite 版本可从 v0.11.0 标签取得。开发时使用本地模拟数据，实际数据切换单独确认。
+停止旧版写入，保存完整的 `data/` 目录副本，包含 `uknode.sqlite`、仍存在的 SQLite WAL 文件和 `ai-canvas/assets/`。导入命令的 `--source` 指向该副本。命令使用 SQLite 在线备份 API 生成临时快照，可以读取已提交到 WAL 的数据。旧素材路径 `ext/ai-video/assets/` 也会被读取。
+
+先在本地隔离目录演练。下列两条命令的 `--persist-to` 要相同。
+
+```sh
+npx wrangler d1 migrations apply DB --local --persist-to .wrangler/rehearsal
+npm run import:v011 -- --source /path/to/backup/data --local --persist-to .wrangler/rehearsal
+```
+
+导入命令先检查当前与历史图片是否齐全，然后逐文件校验 R2 的 SHA-256，并核对目标 D1 已有记录。文件按原名写入，数据库按外键顺序分批导入，结束时逐行比较九张表和记录数量。相同备份可以重跑。目标中若有其他数据、不同内容的同名素材，或备份有缺失图片，命令会报告具体记录。已写入的匹配记录可在下次继续使用。迁入期间请保持目标停止写入。
+
+本地演练通过后，初始化正式 D1，并导入同一份备份。首次从空项目库开始时，只需应用 D1 迁移。
+
+```sh
+npx wrangler d1 migrations apply DB --remote
+npm run import:v011 -- --source /path/to/backup/data --remote
+```
+
+远程导入使用 Wrangler 的临时远程绑定会话，需要该账号的 Worker 开发会话权限及目标 D1、R2 的读写权限。记录导入输出中的各表行数和素材数。
+
+## 发布、密钥和切换
+
+在 Access 已覆盖目标域名、数据库和素材准备好后运行
+
+```sh
+npm run deploy
+npx wrangler secret put OPENAI_PLATFORM_API_KEY
+```
+
+按提示输入 OpenAI 平台密钥，或在 Worker 的 **Settings → Variables and Secrets** 中以 Secret 类型保存同名值。仅 Worker 服务端通过 `env.OPENAI_PLATFORM_API_KEY` 读取它。[Worker Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+
+用未登录的浏览器访问首页、项目 API 和一张原图，确认三者都要求 Access 登录。使用获准邮箱登录后，核对项目修订号、分组、AI 图片历史、预览及 JSON 引用；在测试项目编辑并刷新，确认自动保存。生图与参考图编辑需要正式 Secret 与可用的模型额度。
+
+保留停写时的原备份和 v0.11.0 标签。若正式入口尚未产生新编辑，可恢复使用旧版及该备份。若已在云端编辑，回切前先停写、用 `wrangler d1 export DB --remote --output <文件>` 导出云端数据库，并备份 R2 中新增的原图，再核对新增记录。[D1 导出](https://developers.cloudflare.com/d1/best-practices/import-export-data/)

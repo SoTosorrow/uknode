@@ -6,7 +6,7 @@ import { getPlatformProxy } from 'wrangler';
 import { applyBatch, createProject, readGraph } from '../src/worker/graph.ts';
 
 test('D1 commits one concurrent writer, replays receipts and rolls back an invalid or cross-project batch', async t => {
-  const platform = await getPlatformProxy({ persist: false });
+  const platform = await getPlatformProxy({ persist: false, remoteBindings: false });
   t.after(() => platform.dispose());
   const db = platform.env.DB;
   for (const name of (await readdir('migrations-d1')).filter(n => n.endsWith('.sql')).sort()) {

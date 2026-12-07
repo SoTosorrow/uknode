@@ -12,5 +12,5 @@
     "types": ["node", "vite/client"]
   },
   "include": ["src", "tests", "vite.config.ts", "drizzle.config.ts"],
-  "exclude": ["src/worker"]
+  "exclude": ["src/worker", "src/ext/ai-video/server"]
 }

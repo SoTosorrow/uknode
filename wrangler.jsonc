@@ -11,6 +11,8 @@
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
   },
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "uknode-media" }],
+  "images": { "binding": "IMAGES" },
   "d1_databases": [
     { "binding": "DB", "database_name": "uknode", "migrations_dir": "migrations-d1" }
   ]

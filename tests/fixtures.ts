@@ -8,14 +8,14 @@ import { createEditor } from '../src/view/editor-store.js';
 import type { ChangeBatch } from '../src/runtime/protocol.js';
 import type { Project } from '../src/core/model.js';
 import { WriteError } from '../src/runtime/errors.js';
-import type { StorageExtension } from '../src/storage/extensions.js';
+import type { StorageExtension } from './fixture-extension.js';
 import { graphReads, graphSnapshot, graphWrites, graphWriteError, projectList, projectInsert, receiptQuery } from '../src/storage/graph-sql.js';
 
 export const createTestEditor = () => createEditor(createSessionStore());
 export const testProject = { id: 'localProject', business: 'basic', name: 'Test' };
 
 // The session and v0.11 migration tests use the same graph statements as D1.
-// The synchronous harness also exercises the video extension during its migration.
+// The synchronous harness preserves v0.11 behavior for the legacy fixtures.
 export function openTestGraph(filename: string, extension?: StorageExtension) {
   const sqlite = new SQLite(filename), db = drizzle(sqlite);
   sqlite.pragma('foreign_keys = ON');

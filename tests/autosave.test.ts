@@ -5,7 +5,7 @@ import axios, { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig 
 import { createTestEditor } from './fixtures.js';
 import { Autosave } from '../src/runtime/client/autosave.js';
 import { openTestGraph, testProject } from './fixtures.js';
-import { videoStorage } from '../src/ext/ai-video/storage.js';
+import { videoStorage } from './fixture-video.js';
 import { createVideoNode, updateVideoNode } from '../src/ext/ai-video/actions.js';
 import { createApp } from './fixture-http.js';
 import type { GraphData } from '../src/runtime/document.js';

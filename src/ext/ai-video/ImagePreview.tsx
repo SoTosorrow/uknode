@@ -29,21 +29,13 @@ export function ImagePreview({ path, name, onClose, onImageError }: {
       setMessage('复制失败，可在原图上使用右键菜单复制');
     }
   }
-  async function reveal() {
-    try {
-      await axios.post(url + '/reveal');
-      setMessage('已打开所在目录');
-    } catch (error) {
-      setMessage(axios.isAxiosError(error) && error.response?.data?.message || '无法打开所在目录');
-    }
-  }
 
   return <dialog ref={dialog} className="video-lightbox" aria-label="图片预览" onClose={onClose}
     onClick={event => { if (event.target === dialog.current) dialog.current.close(); }}>
     <div className="video-preview-actions">
       <button disabled={!loaded} onClick={() => void copy()}>复制图像</button>
       <a href={url} download={name || path.split('/').pop()}>下载原图</a>
-      <button onClick={() => void reveal()}>打开所在目录</button>
+      <a href={'/?' + new URLSearchParams({ business: 'ai-video', asset: path.slice(7) })} target="_blank" rel="noopener">在素材库中定位</a>
       <button aria-label="关闭图片预览" onClick={() => dialog.current?.close()}>关闭</button>
     </div>
     <img ref={image} src={url} alt={name} onLoad={() => setLoaded(true)} onError={onImageError}

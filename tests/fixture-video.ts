@@ -1,24 +1,12 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { and, eq, or, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import type { StorageExtension } from '../../storage/extensions.js';
-import { WriteError } from '../../runtime/errors.js';
-import { baseNodes, baseProjects } from '../../storage/schema.js';
-import { chooseImage, namespace, parseVideoData, videoAttachment, type VideoData } from './model.js';
-import { videoNodes } from './schema.js';
-
-export function findImageReferences(db: BetterSQLite3Database, filename: string) {
-  const path = 'assets/' + filename;
-  return db.select({ usage: sql<'current' | 'history'>`case when ${videoNodes.imagePath} = ${path} then 'current' else 'history' end`,
-    projectId: baseProjects.id, projectName: baseProjects.name, nodeId: videoNodes.nodeId })
-    .from(videoNodes)
-    .innerJoin(baseNodes, eq(baseNodes.id, videoNodes.nodeId))
-    .innerJoin(baseProjects, eq(baseProjects.id, baseNodes.projectId))
-    .where(and(eq(baseProjects.business, namespace), eq(videoNodes.kind, 'image'), or(eq(videoNodes.imagePath, path),
-      sql`exists (select 1 from json_each(${videoNodes.imageHistory}) where value ->> '$.path' = ${path})`)))
-    .orderBy(baseProjects.name, baseProjects.id, videoNodes.nodeId).all();
-}
+import type { StorageExtension } from './fixture-extension.js';
+import { WriteError } from '../src/runtime/errors.js';
+import { baseNodes } from '../src/storage/schema.js';
+import { chooseImage, namespace, parseVideoData, videoAttachment, type VideoData } from '../src/ext/ai-video/model.js';
+import { videoNodes } from '../src/ext/ai-video/schema.js';
 
 export function videoStorage(directory: string): StorageExtension {
   return {

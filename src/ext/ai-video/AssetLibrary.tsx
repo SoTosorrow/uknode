@@ -25,10 +25,10 @@ function FileReferences({ filename }: { filename: string }) {
     </a></li>)}</ul>;
 }
 
-export default function AssetLibrary() {
+export default function AssetLibrary({ initialFile }: { initialFile: string | null }) {
   const [listing, setListing] = useState<DirectoryListing>();
   const [failed, setFailed] = useState(false);
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(initialFile);
   useEffect(() => {
     const controller = new AbortController();
     axios.get<DirectoryListing>(libraryUrl, { signal: controller.signal })
@@ -41,7 +41,7 @@ export default function AssetLibrary() {
     {failed ? <p role="alert">无法读取素材目录</p> : !listing ? <p role="status">读取中…</p> : <>
       <p><code>{listing.directory}</code></p>
       {listing.files.length ? <ul className="asset-files" aria-label="素材文件">{listing.files.map(filename =>
-        <li key={filename}>
+        <li key={filename} ref={el => { if (el && filename === initialFile && expanded === filename) el.scrollIntoView({ block: 'nearest' }); }}>
           <button aria-expanded={expanded === filename} onClick={() => setExpanded(expanded === filename ? null : filename)}>
             <code>{filename}</code>
           </button>

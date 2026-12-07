@@ -22,11 +22,6 @@ export function imageSizeError(size: string): string | undefined {
   if (w * h < 655360 || w * h > 8294400) return '总像素须在 655,360 至 8,294,400 之间';
 }
 
-export const imageOptionsSchema = {
-  type: 'object', additionalProperties: false,
-  properties: { model: { enum: imageModels }, size: { type: 'string', maxLength: 9 }, quality: { enum: imageQualities } },
-};
-
 export function validImageOptions(value: unknown): value is ImageOptions {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   return Object.entries(value).every(([key, field]) => {

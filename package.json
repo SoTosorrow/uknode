@@ -13,7 +13,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "wrangler d1 migrations apply DB --local",
     "dev:assets": "vite build",
-    "worker:prepare": "tsx scripts/worker-build.ts && wrangler types .wrangler/worker-env.d.ts"
+    "worker:prepare": "tsx scripts/worker-build.ts && wrangler types .wrangler/worker-env.d.ts",
+    "import:v011": "node --import tsx scripts/import-v011.mjs",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@xyflow/react": "12.12.1",
