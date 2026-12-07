@@ -8,7 +8,7 @@ import './home.css';
 const AssetLibrary = lazy(() => import('../../ext/ai-video/AssetLibrary.js'));
 
 function errorMessage(error: unknown) {
-  return axios.isAxiosError(error) ? error.response?.data?.message ?? '无法连接本地服务' : '读取失败';
+  return axios.isAxiosError(error) ? error.response?.data?.message ?? '无法连接服务' : '读取失败';
 }
 
 function Overview({ project }: { project: Project }) {
@@ -57,7 +57,7 @@ function Overview({ project }: { project: Project }) {
 
 const query = new URLSearchParams(location.search);
 export function Home() {
-  const [business, setBusiness] = useState(query.get('business') === 'basic' ? 'basic' : namespace);
+  const [business, setBusiness] = useState('basic');
   const [projects, setProjects] = useState<Project[]>();
   const [selectedId, select] = useState(query.get('selected'));
   const [showLibrary, setShowLibrary] = useState(false);
@@ -90,7 +90,7 @@ export function Home() {
   return <main className="home">
     <header className="home-heading"><strong>uknode</strong><h1>业务选择</h1></header>
     <div className="business-options" role="group" aria-label="选择业务">
-      <button aria-pressed={business === namespace} disabled={creating} onClick={() => setBusiness(namespace)}>视频流程</button>
+      <button aria-pressed={business === namespace} disabled title="AI 画布迁移中">视频流程</button>
       <button aria-pressed={business === 'basic'} disabled={creating} onClick={() => { setBusiness('basic'); setShowLibrary(false); }}>普通画布</button>
     </div>
     {error && <p role="alert">{error}</p>}

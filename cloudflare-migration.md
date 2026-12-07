@@ -11,7 +11,11 @@
 | 5 | 生图与画布交互 | Worker 从 Secret 读取 `OPENAI_API_KEY`，参考图从 R2 取，结果写回同一素材流程。用接近现有 20 MB 上限的参考图核对内存占用、等待和取消。云端预览中的「打开所在目录」改为「在素材库中定位」。本地脚本消费 JSON 时，提供按短文件名取回所引用原图的方式。 [Worker Secrets](https://developers.cloudflare.com/workers/configuration/secrets/) · [运行限制](https://developers.cloudflare.com/workers/platform/limits/) |
 | 6 | 真实数据迁入与切换 | 从 v0.11.0 的一致性 SQLite 备份导出数据。在空 D1 建立当前表结构并登记迁移基线，再导入数据，以免重放会清空旧图的 `0005_project_graph.sql`。把当前素材目录的文件连同历史图片按原名复制到 R2。先用副本核对项目数量、节点与连线、图片历史和导出路径，再短暂停写并切换正式入口。保留切换时的本地备份；若云端已有新编辑，回切前先导出新增数据和素材。 [D1 数据导入](https://developers.cloudflare.com/d1/best-practices/import-export-data/) |
 
-## 建议先确认的开发范围
+## 普通画布迁移进度
+
+`migration/cloudflare` 的普通画布已接入单一 Worker 和 D1。Wrangler 本地验证覆盖并发保存、回执重放、事务回滚、项目隔离和 600 个节点的一次移动；浏览器验证覆盖首页创建项目、自动保存及服务重启后读回。下一阶段待确认的是 AI 业务表和素材存储。正式 D1、Access、Worker Secret 和真实数据切换需要目标 Cloudflare 账户。
+
+## 第一轮开发范围
 
 第一轮做第 1、2 项中的普通画布读写。用同一个测试项目打开两个标签页，验证相同修订号的两批修改只有一批成功、成功响应丢失后重试返回原回执、非法连线使整批回滚。D1 的条件更新命中零行时仍可能执行成功，修订号冲突必须使整批变更失效。用一次较大的组拖动核对查询参数限制和保存延迟。[D1 批量写入与回滚](https://developers.cloudflare.com/d1/observability/find-expensive-queries/) · [D1 限制](https://developers.cloudflare.com/d1/platform/limits/)
 

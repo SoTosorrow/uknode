@@ -4,7 +4,7 @@ import { createSessionStore } from '../src/runtime/client/session.js';
 import { openTestGraph } from './fixtures.js';
 import { nanoid } from 'nanoid';
 import type { Change } from '../src/runtime/protocol.js';
-import { createApp } from '../src/app/backend/routes.js';
+import { createApp } from './fixture-http.js';
 
 test('group edits, cascading removals and undo persist independently of graph structure', t => {
   const db = openTestGraph(':memory:');

@@ -7,7 +7,7 @@ import { Autosave } from '../src/runtime/client/autosave.js';
 import { openTestGraph, testProject } from './fixtures.js';
 import { videoStorage } from '../src/ext/ai-video/storage.js';
 import { createVideoNode, updateVideoNode } from '../src/ext/ai-video/actions.js';
-import { createApp } from '../src/app/backend/routes.js';
+import { createApp } from './fixture-http.js';
 import type { GraphData } from '../src/runtime/document.js';
 
 const empty: GraphData = { revision: 0, nodes: [], edges: [], project: testProject, attachments: [], groups: [], groupNodes: [], layouts: [] };

@@ -11,5 +11,6 @@
     "esModuleInterop": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "tests", "vite.config.ts", "drizzle.config.ts"]
+  "include": ["src", "tests", "vite.config.ts", "drizzle.config.ts"],
+  "exclude": ["src/worker"]
 }

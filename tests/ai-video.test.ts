@@ -11,7 +11,7 @@ import { imageSizes, imageSizeError } from '../src/integrations/openai/image-opt
 import { WriteError } from '../src/runtime/errors.js';
 import { openTestGraph } from './fixtures.js';
 import { createSessionStore } from '../src/runtime/client/session.js';
-import { createApp } from '../src/app/backend/routes.js';
+import { createApp } from './fixture-http.js';
 import { videoStorage } from '../src/ext/ai-video/storage.js';
 import { registerVideoRoutes, maxImageBytes } from '../src/ext/ai-video/routes.js';
 import { chooseImage, videoAttachment, videoData } from '../src/ext/ai-video/model.js';

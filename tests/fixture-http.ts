@@ -1,7 +1,8 @@
 import Fastify, { type FastifyError } from 'fastify';
-import { WriteError } from '../../runtime/errors.js';
-import type { GraphService } from '../../runtime/server/batches.js';
-import { batchSchema, type ChangeBatch } from '../../runtime/protocol.js';
+import { WriteError } from '../src/runtime/errors.js';
+import type { openTestGraph } from './fixtures.js';
+type GraphService = ReturnType<typeof openTestGraph>['service'];
+import { batchSchema, type ChangeBatch } from '../src/runtime/protocol.js';
 
 export function createApp(service: GraphService, options: { dev?: boolean; logger?: boolean } = {}) {
   const app = Fastify({

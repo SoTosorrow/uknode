@@ -9,7 +9,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { canvasDirectory } from '../src/ext/ai-video/assets.js';
 import { registerVideoRoutes } from '../src/ext/ai-video/routes.js';
 import { videoStorage } from '../src/ext/ai-video/storage.js';
-import { createApp } from '../src/app/backend/routes.js';
+import { createApp } from './fixture-http.js';
 import { openTestGraph } from './fixtures.js';
 
 function migrationFolder(dir: string, count: number) {

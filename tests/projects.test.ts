@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nanoid } from 'nanoid';
 import { openTestGraph } from './fixtures.js';
-import { createApp } from '../src/app/backend/routes.js';
+import { createApp } from './fixture-http.js';
 import { videoStorage } from '../src/ext/ai-video/storage.js';
 import { videoAttachment } from '../src/ext/ai-video/model.js';
 import type { Change } from '../src/runtime/protocol.js';

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import SQLite from 'better-sqlite3';
 import { openTestGraph } from './fixtures.js';
 import { WriteError } from '../src/runtime/errors.js';
-import { createApp } from '../src/app/backend/routes.js';
+import { createApp } from './fixture-http.js';
 import type { Change, ChangeBatch } from '../src/runtime/protocol.js';
 
 function batch(expectedRevision: number, changes: Change[]): ChangeBatch {
